@@ -1,0 +1,14 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>0.2.1.0</Version>
+    <Description>Shows who killed you in three-team battles: name, job, home world, damage and time.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- Icono (se regenera con tools/IconArt). Dalamud lo busca en images/icon.png junto a la DLL. -->
+  <ItemGroup>
+    <Content Include="Assets\icon.png" Link="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Remove="Assets\**" />
+  </ItemGroup>
+</Project>

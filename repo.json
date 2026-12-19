@@ -1,0 +1,28 @@
+[
+{
+    "Author":  "SlimeMoka",
+    "Name":  "FRSearch",
+    "InternalName":  "FRSearch",
+    "AssemblyVersion":  "0.2.1.0",
+    "Description":  "Every time you die in the three-team battles, a small, discreet overlay records who landed the killing blow: their name, job icon (hover for the job name), home world, the damage of that hit and the time (HH:MM:SS). Hover the damage to see the action used. Optionally it can also list the players you killed and show your K/D/A score for the match. Right-click the overlay for options.\n\nType /fkill to show or hide it, /fkill test to preview it.\n\n---\n\nCada vez que mueres en las batallas de tres equipos, una ventana pequeña y discreta registra quién te ha dado el golpe final: su nombre, el icono de su trabajo (pasa el ratón para ver el nombre), su servidor de origen, el daño de ese golpe y la hora (HH:MM:SS). Pasa el ratón por el daño para ver la habilidad usada. Opcionalmente también muestra los jugadores que has matado tú y tu marcador K/D/A de la partida. Haz clic derecho sobre la ventana para ver las opciones.\n\nEscribe /fkill para mostrarla u ocultarla y /fkill test para ver un ejemplo.",
+    "ApplicableVersion":  "any",
+    "RepoUrl":  "https://github.com/SlimeMoka/fk-overlay",
+    "Tags":  [
+                 "death",
+                 "recap",
+                 "overlay"
+             ],
+    "DalamudApiLevel":  15,
+    "LoadRequiredState":  0,
+    "LoadSync":  false,
+    "CanUnloadAsync":  false,
+    "LoadPriority":  0,
+    "IconUrl":  "https://raw.githubusercontent.com/SlimeMoka/fk-overlay/main/FRSearch/Assets/icon.png",
+    "Punchline":  "A tiny overlay that tells you who killed you in three-team battles.",
+    "AcceptsFeedback":  true,
+    "DownloadLinkInstall":  "https://github.com/SlimeMoka/fk-overlay/releases/download/v0.2.1.0/latest.zip",
+    "DownloadLinkUpdate":  "https://github.com/SlimeMoka/fk-overlay/releases/download/v0.2.1.0/latest.zip",
+    "DownloadLinkTesting":  "https://github.com/SlimeMoka/fk-overlay/releases/download/v0.2.1.0/latest.zip",
+    "LastUpdate":  1797721933
+}
+]
