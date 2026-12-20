@@ -116,8 +116,8 @@ Tus opciones y la posición de la ventana vuelven a los valores por defecto una 
 
 ### Limitaciones conocidas
 
-- Si el golpe final es un **daño en el tiempo** (DoT), el juego no lo envía como un golpe normal: puede aparecer el último jugador que te golpeó directamente, o `?`.
-- El marcador **K/D/A** lo calcula el plugin, porque el juego no expone el suyo durante la partida. Las muertes son exactas. Los asesinatos coinciden en la gran mayoría de casos. Las asistencias son **aproximadas**: cuentan las muertes de jugadores a los que dañaste en los últimos 15 segundos, pero el juego también cuenta curas y apoyos.
+- Si el golpe final es un **daño en el tiempo** (DoT), el juego no envía su daño como un golpe normal: el nombre del asesino es correcto, pero el daño que se muestra es el de su último golpe directo, o no aparece.
+- El marcador **K/D/A** usa los avisos de derrota del propio juego, así que los asesinatos y las muertes son los mismos que en el marcador final. Las asistencias cuentan las muertes de jugadores a los que dañaste en los últimos 15 segundos; pueden variar en algún caso suelto si el juego también cuenta curas o apoyos.
 
 ---
 
@@ -217,8 +217,8 @@ Your settings and window position go back to their defaults once.
 
 ### Known limitations
 
-- If the killing blow is **damage over time** (DoT), the game does not send it as a regular hit: the overlay may show the last player who hit you directly, or `?`.
-- The **K/D/A** score is computed by the plugin, as the game does not expose its own during the match. Deaths are exact. Kills match in the vast majority of cases. Assists are **approximate**: they count deaths of players you damaged in the last 15 seconds, while the game also counts heals and support.
+- If the killing blow is **damage over time** (DoT), the game does not send its damage as a regular hit: the killer's name is correct, but the damage shown is their last direct hit, or none.
+- The **K/D/A** score uses the game's own defeat notices, so kills and deaths are the same as on the final scoreboard. Assists count deaths of players you damaged in the last 15 seconds; they may be off in the odd case if the game also counts heals or support.
 
 ---
 

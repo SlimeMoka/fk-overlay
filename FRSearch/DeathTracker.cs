@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Dalamud.Game.Chat;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Hooking;
@@ -30,45 +31,54 @@ public sealed record FightRecord(
     bool IsPlayer);
 
 /// <summary>
-/// Escucha los paquetes de efectos de acción (daño) y vigila los PV de tu personaje y de los
-/// jugadores cercanos. Tu muerte se atribuye al último golpe con daño que recibiste; la de otro
-/// jugador cuenta como asesinato tuyo si el último golpe que recibió fue tuyo (o de tu mascota),
-/// y como asistencia si le hiciste daño poco antes pero el golpe final fue de otro.
+/// Quién mata a quién lo decide el propio juego: cada muerte llega como un mensaje del registro
+/// ("X derrota a Y", "X es derrotado por Y"), y ese es el que cuenta para el marcador de la partida.
+/// Los paquetes de efectos de acción solo se usan para saber el daño y la habilidad de los golpes,
+/// y para las asistencias: una muerte cuenta como asistencia tuya si le hiciste daño poco antes
+/// pero el juego dio la baja a otro.
 /// </summary>
 public sealed unsafe class DeathTracker : IDisposable
 {
     /// <summary>TerritoryIntendedUse de los mapas de las batallas de tres equipos.</summary>
     private const uint ThreeTeamIntendedUse = 18;
 
+    /// <summary>LogMessage: "[origen] derrota a [objetivo]".</summary>
+    private const uint MsgDefeats = 557;
+
+    /// <summary>LogMessage: "[origen] es derrotado por [objetivo]".</summary>
+    private const uint MsgDefeatedBy = 558;
+
+    /// <summary>LogMessage: "[objetivo] es derrotado" (sin responsable).</summary>
+    private const uint MsgDefeated = 559;
+
+    /// <summary>LogMessage: "[origen] derrota a [objetivo]!" (variante con exclamación).</summary>
+    private const uint MsgDefeatsAlt = 7409;
+
     private const int HistoryLimit = 50;
 
-    /// <summary>Un golpe más antiguo que esto no cuenta para el golpe final ni para la asistencia.</summary>
+    /// <summary>
+    /// Un golpe tuyo más antiguo que esto no cuenta para la asistencia. Con 15 s el recuento
+    /// coincide con el marcador del final de partida.
+    /// </summary>
     private static readonly TimeSpan MaxHitAge = TimeSpan.FromSeconds(15);
 
-    /// <summary>Margen tras una muerte por si el paquete del golpe llega un poco tarde.</summary>
-    private static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(400);
+    /// <summary>Evita contar dos veces la misma muerte si llegasen dos mensajes seguidos.</summary>
+    private static readonly TimeSpan DuplicateWindow = TimeSpan.FromSeconds(2);
 
     private readonly Configuration config;
     private readonly Hook<ActionEffectHandler.Delegates.Receive> receiveHook;
     private readonly object hitLock = new();
 
-    /// <summary>Último golpe con daño que recibió cada objetivo, y si fue tuyo.</summary>
-    private readonly Dictionary<uint, (DateTime Time, bool Mine)> lastHitOn = new();
+    /// <summary>Último golpe con daño que te dio cada atacante (clave: nombre y servidor).</summary>
+    private readonly Dictionary<string, FightRecord> lastHitOnMeBy = new();
 
-    /// <summary>Tu último golpe con daño a cada jugador, ya descrito por si muere.</summary>
-    private readonly Dictionary<uint, FightRecord> myLastHitOn = new();
+    /// <summary>Tu último golpe con daño a cada jugador (clave: nombre y servidor).</summary>
+    private readonly Dictionary<string, FightRecord> myLastHitOn = new();
 
-    /// <summary>Si cada jugador cercano estaba muerto en el fotograma anterior.</summary>
-    private readonly Dictionary<uint, bool> deadState = new();
-
-    /// <summary>Jugadores que acaban de morir, a la espera del margen <see cref="SettleDelay"/>.</summary>
-    private readonly Dictionary<uint, DateTime> pendingVictims = new();
-
-    private readonly List<uint> resolved = new();
+    /// <summary>Última muerte registrada de cada víctima, para descartar duplicados.</summary>
+    private readonly Dictionary<string, DateTime> lastDeathOf = new();
 
     private FightRecord? lastHitOnMe;
-    private bool wasDead;
-    private DateTime? pendingDeath;
     private uint territory = uint.MaxValue;
 
     public DeathTracker(Configuration config)
@@ -79,6 +89,7 @@ public sealed unsafe class DeathTracker : IDisposable
             OnReceive);
         receiveHook.Enable();
         Plugin.Framework.Update += OnUpdate;
+        Plugin.ChatGui.LogMessage += OnLogMessage;
     }
 
     /// <summary>Tus muertes, la más reciente primero.</summary>
@@ -99,6 +110,7 @@ public sealed unsafe class DeathTracker : IDisposable
 
     public void Dispose()
     {
+        Plugin.ChatGui.LogMessage -= OnLogMessage;
         Plugin.Framework.Update -= OnUpdate;
         receiveHook.Dispose();
     }
@@ -149,17 +161,6 @@ public sealed unsafe class DeathTracker : IDisposable
     {
         if (Plugin.ClientState.TerritoryType != territory)
             OnTerritoryChanged();
-
-        var player = Plugin.ObjectTable.LocalPlayer;
-        if (player == null)
-        {
-            wasDead = false;
-            return;
-        }
-
-        var now = DateTime.Now;
-        UpdateOwnDeath(player, now);
-        UpdateVictims(player.EntityId, now);
     }
 
     private void OnTerritoryChanged()
@@ -181,101 +182,219 @@ public sealed unsafe class DeathTracker : IDisposable
         lock (hitLock)
         {
             lastHitOnMe = null;
-            lastHitOn.Clear();
+            lastHitOnMeBy.Clear();
             myLastHitOn.Clear();
         }
 
-        deadState.Clear();
-        pendingVictims.Clear();
-        pendingDeath = null;
-        wasDead = false;
+        lastDeathOf.Clear();
     }
 
-    private void UpdateOwnDeath(IPlayerCharacter player, DateTime now)
+    // ---------------------------------------------------------------- Muertes (mensajes del juego)
+
+    private void OnLogMessage(ILogMessage message)
     {
-        var dead = player.CurrentHp == 0 || player.IsDead;
-        if (dead && !wasDead && Tracking)
-            pendingDeath = now;
-        wasDead = dead;
-
-        if (pendingDeath is not { } deathTime || now - deathTime < SettleDelay)
-            return;
-
-        pendingDeath = null;
-        FightRecord? hit;
-        lock (hitLock)
+        try
         {
-            hit = lastHitOnMe;
-            lastHitOnMe = null;
+            if (Tracking)
+                HandleLogMessage(message);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "Error leyendo un mensaje de derrota");
+        }
+    }
+
+    private void HandleLogMessage(ILogMessage message)
+    {
+        LogParty? victim, killer;
+        switch (message.LogMessageId)
+        {
+            case MsgDefeats or MsgDefeatsAlt:
+                killer = LogParty.From(message.SourceEntity);
+                victim = LogParty.From(message.TargetEntity);
+                break;
+            case MsgDefeatedBy:
+                victim = LogParty.From(message.SourceEntity);
+                killer = LogParty.From(message.TargetEntity);
+                break;
+            case MsgDefeated:
+                victim = LogParty.From(message.TargetEntity) ?? LogParty.From(message.SourceEntity);
+                killer = null;
+                break;
+            default:
+                return;
         }
 
-        DeathCount++;
-        if (hit != null && deathTime - hit.Time <= MaxHitAge)
-            Add(Deaths, hit with { Time = deathTime });
-        else
-            Add(Deaths, new FightRecord(deathTime, null, null, 0, null, null, 0, false, false, null, false));
-    }
-
-    private void UpdateVictims(uint myId, DateTime now)
-    {
-        if (!Tracking)
+        if (victim is not { } v)
             return;
 
+        var me = Plugin.ObjectTable.LocalPlayer;
+        if (me == null)
+            return;
+
+        var now = DateTime.Now;
+        if (lastDeathOf.TryGetValue(v.Key, out var previous) && now - previous < DuplicateWindow)
+            return;
+        lastDeathOf[v.Key] = now;
+
+        Plugin.Log.Debug($"Derrota ({message.LogMessageId}): {v.Key} por {killer?.Key ?? "-"}");
+
+        var myKey = Key(me);
+        if (v.Key == myKey)
+        {
+            OnMyDeath(killer, now);
+            return;
+        }
+
+        // Solo cuentan los jugadores, como en el marcador de la partida.
+        if (!v.IsPlayer)
+            return;
+
+        if (killer is { } k && IsMeOrMine(k, me))
+        {
+            OnMyKill(v, now);
+            return;
+        }
+
+        FightRecord? mine;
+        lock (hitLock)
+            myLastHitOn.Remove(v.Key, out mine);
+
+        if (mine != null && now - mine.Time <= MaxHitAge)
+            AssistCount++;
+    }
+
+    private void OnMyDeath(LogParty? killer, DateTime now)
+    {
+        DeathCount++;
+
+        FightRecord? hit = null;
+        lock (hitLock)
+        {
+            if (killer is { } k)
+            {
+                var owner = ResolveOwner(k);
+                if (!lastHitOnMeBy.TryGetValue(owner.Key, out hit))
+                    lastHitOnMeBy.TryGetValue(k.Key, out hit);
+            }
+            else
+            {
+                hit = lastHitOnMe;
+            }
+
+            lastHitOnMe = null;
+            lastHitOnMeBy.Clear();
+        }
+
+        if (hit != null && now - hit.Time <= MaxHitAge)
+        {
+            Add(Deaths, hit with { Time = now });
+            return;
+        }
+
+        Add(Deaths, killer is { } who ? Describe(who, now) : Unknown(now));
+    }
+
+    private void OnMyKill(LogParty victim, DateTime now)
+    {
+        KillCount++;
+
+        FightRecord? mine;
+        lock (hitLock)
+            myLastHitOn.Remove(victim.Key, out mine);
+
+        // Si la baja llegó por un daño que no vemos (daño en el tiempo...), se muestra tu último golpe.
+        Add(Kills, mine != null ? mine with { Time = now } : Describe(victim, now));
+    }
+
+    private static bool IsMeOrMine(LogParty party, IPlayerCharacter me)
+    {
+        if (party.Key == Key(me))
+            return true;
+        if (party.IsPlayer)
+            return false;
+
+        // Mascotas, torretas y demás: el mensaje solo trae su nombre, así que se busca una con ese nombre que sea tuya.
+        foreach (var obj in Plugin.ObjectTable)
+        {
+            if (obj.OwnerId == me.EntityId && obj.Name.TextValue == party.Name)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Si quien mata es una mascota o torreta, devuelve a su dueño; si no, a él mismo.</summary>
+    private static LogParty ResolveOwner(LogParty party)
+    {
+        if (party.IsPlayer)
+            return party;
+
+        foreach (var obj in Plugin.ObjectTable)
+        {
+            if (obj is IPlayerCharacter || obj.Name.TextValue != party.Name)
+                continue;
+            if (obj.OwnerId is 0 or 0xE0000000)
+                continue;
+            if (Plugin.ObjectTable.SearchByEntityId(obj.OwnerId) is IPlayerCharacter owner)
+                return new LogParty(owner.Name.TextValue, (ushort)owner.HomeWorld.RowId, true);
+        }
+
+        return party;
+    }
+
+    /// <summary>Ficha de alguien del que no tenemos ningún golpe: se completa con lo que se vea en pantalla.</summary>
+    private static FightRecord Describe(LogParty party, DateTime now)
+    {
+        var owner = ResolveOwner(party);
+        var sourceName = owner.Key != party.Key ? party.Name : null;
+        if (FindPlayer(owner) is { } pc)
+            return FromPlayer(pc, null, 0, false, false, sourceName, now);
+
+        string? world = null;
+        if (owner.IsPlayer && owner.WorldId != 0)
+            world = Plugin.DataManager.GetExcelSheet<World>().GetRowOrDefault(owner.WorldId)?.Name.ExtractText();
+
+        return new FightRecord(now, owner.Name, world, 0, null, null, 0, false, false, sourceName, owner.IsPlayer);
+    }
+
+    private static FightRecord Unknown(DateTime now) =>
+        new(now, null, null, 0, null, null, 0, false, false, null, false);
+
+    private static IPlayerCharacter? FindPlayer(LogParty party)
+    {
+        if (!party.IsPlayer)
+            return null;
         foreach (var obj in Plugin.ObjectTable.PlayerObjects)
         {
-            if (obj is not IPlayerCharacter pc || pc.EntityId == myId)
-                continue;
-
-            var dead = pc.CurrentHp == 0 || pc.IsDead;
-
-            // La primera vez que vemos a alguien solo apuntamos su estado: si ya venía muerto no es una muerte nueva.
-            if (deadState.TryGetValue(pc.EntityId, out var was) && dead && !was)
-                pendingVictims[pc.EntityId] = now;
-            deadState[pc.EntityId] = dead;
+            if (obj is IPlayerCharacter pc && Key(pc) == party.Key)
+                return pc;
         }
 
-        if (pendingVictims.Count == 0)
-            return;
-
-        resolved.Clear();
-        foreach (var (id, deathTime) in pendingVictims)
-        {
-            if (now - deathTime >= SettleDelay)
-                resolved.Add(id);
-        }
-
-        foreach (var id in resolved)
-        {
-            ResolveVictim(id, pendingVictims[id]);
-            pendingVictims.Remove(id);
-        }
+        return null;
     }
 
-    private void ResolveVictim(uint id, DateTime deathTime)
+    private static string Key(string name, uint worldId) => $"{name}@{worldId}";
+
+    private static string Key(IPlayerCharacter pc) => Key(pc.Name.TextValue, pc.HomeWorld.RowId);
+
+    /// <summary>Alguien que aparece en un mensaje de derrota.</summary>
+    private readonly record struct LogParty(string Name, ushort WorldId, bool IsPlayer)
     {
-        FightRecord? mine;
-        bool hasLast;
-        (DateTime Time, bool Mine) last;
-        lock (hitLock)
-        {
-            myLastHitOn.Remove(id, out mine);
-            hasLast = lastHitOn.Remove(id, out last);
-        }
+        public string Key => DeathTracker.Key(Name, IsPlayer ? WorldId : 0u);
 
-        // Si no le hiciste daño hace poco, esta muerte no es tuya ni cuenta como asistencia.
-        if (mine == null || deathTime - mine.Time > MaxHitAge)
-            return;
-
-        if (hasLast && last.Mine)
+        public static LogParty? From(ILogMessageEntity? entity)
         {
-            KillCount++;
-            Add(Kills, mine with { Time = deathTime });
-        }
-        else
-        {
-            AssistCount++;
+            if (entity == null)
+                return null;
+            var name = entity.Name.ExtractText();
+            if (string.IsNullOrEmpty(name))
+                return null;
+            return new LogParty(name, entity.HomeWorldId, entity.IsPlayer);
         }
     }
+
+    // ---------------------------------------------------------------- Golpes (efectos de acción)
 
     private void OnReceive(
         uint casterEntityId,
@@ -338,24 +457,25 @@ public sealed unsafe class DeathTracker : IDisposable
             {
                 if (casterEntityId != myId)
                 {
-                    var hit = DescribeAttacker(casterEntityId, header->ActionType, header->ActionId, damage, crit, direct, now);
+                    var (hit, key) = DescribeAttacker(casterEntityId, header->ActionType, header->ActionId, damage, crit, direct, now);
                     lock (hitLock)
+                    {
                         lastHitOnMe = hit;
+                        if (key != null)
+                            lastHitOnMeBy[key] = hit;
+                    }
                 }
 
                 continue;
             }
 
             casterMine ??= IsMine(casterEntityId, myId, out petName);
-            lock (hitLock)
-                lastHitOn[targetId] = (now, casterMine.Value);
-
             if (casterMine.Value
                 && Plugin.ObjectTable.SearchByEntityId(targetId) is IPlayerCharacter victim)
             {
                 var record = FromPlayer(victim, ActionName(header->ActionType, header->ActionId), damage, crit, direct, petName, now);
                 lock (hitLock)
-                    myLastHitOn[targetId] = record;
+                    myLastHitOn[Key(victim)] = record;
             }
         }
     }
@@ -375,29 +495,27 @@ public sealed unsafe class DeathTracker : IDisposable
         return true;
     }
 
-    private static DeathRecordSource Resolve(uint casterId)
-    {
-        var caster = Plugin.ObjectTable.SearchByEntityId(casterId);
-
-        // Mascotas, torretas y demás: se atribuye la muerte a su dueño.
-        if (caster is not IPlayerCharacter && caster is { OwnerId: not (0 or 0xE0000000) } owned
-            && Plugin.ObjectTable.SearchByEntityId(owned.OwnerId) is IPlayerCharacter owner)
-            return new DeathRecordSource(owner, owned.Name.TextValue);
-
-        return new DeathRecordSource(caster, null);
-    }
-
-    private static FightRecord DescribeAttacker(uint casterId, byte actionType, uint actionId, uint damage, bool crit, bool direct, DateTime now)
+    private static (FightRecord Hit, string? Key) DescribeAttacker(uint casterId, byte actionType, uint actionId, uint damage, bool crit, bool direct, DateTime now)
     {
         var actionName = ActionName(actionType, actionId);
-        var (caster, sourceName) = Resolve(casterId);
+        var caster = Plugin.ObjectTable.SearchByEntityId(casterId);
+        string? sourceName = null;
+
+        // Mascotas, torretas y demás: se atribuye el golpe a su dueño.
+        if (caster is not IPlayerCharacter && caster is { OwnerId: not (0 or 0xE0000000) } owned
+            && Plugin.ObjectTable.SearchByEntityId(owned.OwnerId) is IPlayerCharacter owner)
+        {
+            sourceName = owned.Name.TextValue;
+            caster = owner;
+        }
 
         if (caster is IPlayerCharacter pc)
-            return FromPlayer(pc, actionName, damage, crit, direct, sourceName, now);
+            return (FromPlayer(pc, actionName, damage, crit, direct, sourceName, now), Key(pc));
 
-        return new FightRecord(
+        var name = caster?.Name.TextValue is { Length: > 0 } n ? n : null;
+        var hit = new FightRecord(
             now,
-            caster?.Name.TextValue is { Length: > 0 } n ? n : null,
+            name,
             null,
             (caster as ICharacter)?.ClassJob.RowId ?? 0,
             null,
@@ -407,6 +525,7 @@ public sealed unsafe class DeathTracker : IDisposable
             direct,
             null,
             false);
+        return (hit, name != null ? Key(name, 0) : null);
     }
 
     private static FightRecord FromPlayer(IPlayerCharacter pc, string? actionName, uint damage, bool crit, bool direct, string? sourceName, DateTime now) =>
@@ -433,6 +552,4 @@ public sealed unsafe class DeathTracker : IDisposable
 
     private static string? Capitalize(string? s) =>
         string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s[1..];
-
-    private readonly record struct DeathRecordSource(IGameObject? Caster, string? SourceName);
 }

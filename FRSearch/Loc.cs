@@ -12,8 +12,8 @@ internal static class Loc
     public static string DeathsHeader => T("Muertes", "Deaths");
     public static string KillsHeader => T("Asesinatos", "Kills");
     public static string ScoreTooltip => T(
-        "Asesinatos / Muertes / Asistencias de esta partida\nLas asistencias son aproximadas: cuenta las muertes de jugadores\na los que dañaste en los últimos 15 s sin dar tú el golpe final.",
-        "Kills / Deaths / Assists this match\nAssists are approximate: deaths of players you damaged\nin the last 15 s without landing the final blow.");
+        "Asesinatos / Muertes / Asistencias de esta partida\nAsistencia: muerte de un jugador al que dañaste en los últimos 15 s\ncuando la baja se la lleva otro.",
+        "Kills / Deaths / Assists this match\nAssist: death of a player you damaged in the last 15 s\nwhen someone else gets the kill.");
     public static string OptShowKills => T("Mostrar asesinatos", "Show kills");
     public static string OptShowScore => T("Mostrar marcador K/D/A", "Show K/D/A score");
     public static string Credits => T("Creado por SlimeMoka", "Made by SlimeMoka");
