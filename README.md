@@ -86,6 +86,20 @@ Dalamud comprueba las actualizaciones al iniciar el juego y las instala automát
 
 Escribe `/xlplugins`, ve a **Installed Plugins** (Plugins instalados), despliega **FRSearch** y pulsa el icono de la papelera.
 
+#### Si añadiste una dirección anterior
+
+La dirección del repositorio ha cambiado. Si añadiste el plugin antes del cambio, Dalamud ya no encuentra nada en la dirección vieja (da error 404) y el plugin no aparece ni se actualiza. Para arreglarlo:
+
+1. Escribe `/xlsettings` y ve a **Experimental** → **Custom Plugin Repositories**.
+2. Borra la dirección antigua del plugin con el icono de la papelera.
+3. Añade la dirección nueva, marca **Enabled** y pulsa **Save and Close**:
+   ```
+   https://raw.githubusercontent.com/SlimeMoka/fk-overlay/main/repo.json
+   ```
+4. Si tenías instalada una versión anterior con otro nombre, desinstálala en `/xlplugins` → **Installed Plugins** e instala **FRSearch** desde **All Plugins**.
+
+Tus opciones y la posición de la ventana vuelven a los valores por defecto una vez.
+
 #### Si no aparece el plugin
 
 - Revisa que la dirección del repositorio está copiada entera y que la casilla **Enabled** está marcada.
@@ -172,6 +186,20 @@ Dalamud checks for updates when the game starts and installs them automatically.
 #### Uninstall
 
 Type `/xlplugins`, go to **Installed Plugins**, expand **FRSearch** and click the trash-can icon.
+
+#### If you added an older URL
+
+The repository URL has changed. If you added the plugin before the change, Dalamud no longer finds anything at the old URL (it returns a 404 error), so the plugin doesn't show up or update. To fix it:
+
+1. Type `/xlsettings` and go to **Experimental** → **Custom Plugin Repositories**.
+2. Delete the plugin's old URL with the trash-can icon.
+3. Add the new URL, tick **Enabled** and click **Save and Close**:
+   ```
+   https://raw.githubusercontent.com/SlimeMoka/fk-overlay/main/repo.json
+   ```
+4. If you had an older version installed under a different name, uninstall it under `/xlplugins` → **Installed Plugins** and install **FRSearch** from **All Plugins**.
+
+Your settings and window position go back to their defaults once.
 
 #### If the plugin doesn't show up
 
