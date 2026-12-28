@@ -13,10 +13,6 @@ using Action = Lumina.Excel.Sheets.Action;
 
 namespace FRSearch;
 
-/// <summary>
-/// Una línea de la ventana: en una muerte, quién te mató y con cuánto daño;
-/// en un asesinato, a quién mataste tú y con cuánto daño.
-/// </summary>
 public sealed record FightRecord(
     DateTime Time,
     string? Name,
@@ -30,52 +26,32 @@ public sealed record FightRecord(
     string? SourceName,
     bool IsPlayer);
 
-/// <summary>
-/// Quién mata a quién lo decide el propio juego: cada muerte llega como un mensaje del registro
-/// ("X derrota a Y", "X es derrotado por Y"), y ese es el que cuenta para el marcador de la partida.
-/// Los paquetes de efectos de acción solo se usan para saber el daño y la habilidad de los golpes,
-/// y para las asistencias: una muerte cuenta como asistencia tuya si le hiciste daño poco antes
-/// pero el juego dio la baja a otro.
-/// </summary>
 public sealed unsafe class DeathTracker : IDisposable
 {
-    /// <summary>TerritoryIntendedUse de los mapas de las batallas de tres equipos.</summary>
     private const uint ThreeTeamIntendedUse = 18;
 
-    /// <summary>LogMessage: "[origen] derrota a [objetivo]".</summary>
     private const uint MsgDefeats = 557;
 
-    /// <summary>LogMessage: "[origen] es derrotado por [objetivo]".</summary>
     private const uint MsgDefeatedBy = 558;
 
-    /// <summary>LogMessage: "[objetivo] es derrotado" (sin responsable).</summary>
     private const uint MsgDefeated = 559;
 
-    /// <summary>LogMessage: "[origen] derrota a [objetivo]!" (variante con exclamación).</summary>
     private const uint MsgDefeatsAlt = 7409;
 
     private const int HistoryLimit = 50;
 
-    /// <summary>
-    /// Un golpe tuyo más antiguo que esto no cuenta para la asistencia. Con 15 s el recuento
-    /// coincide con el marcador del final de partida.
-    /// </summary>
     private static readonly TimeSpan MaxHitAge = TimeSpan.FromSeconds(15);
 
-    /// <summary>Evita contar dos veces la misma muerte si llegasen dos mensajes seguidos.</summary>
     private static readonly TimeSpan DuplicateWindow = TimeSpan.FromSeconds(2);
 
     private readonly Configuration config;
     private readonly Hook<ActionEffectHandler.Delegates.Receive> receiveHook;
     private readonly object hitLock = new();
 
-    /// <summary>Último golpe con daño que te dio cada atacante (clave: nombre y servidor).</summary>
     private readonly Dictionary<string, FightRecord> lastHitOnMeBy = new();
 
-    /// <summary>Tu último golpe con daño a cada jugador (clave: nombre y servidor).</summary>
     private readonly Dictionary<string, FightRecord> myLastHitOn = new();
 
-    /// <summary>Última muerte registrada de cada víctima, para descartar duplicados.</summary>
     private readonly Dictionary<string, DateTime> lastDeathOf = new();
 
     private FightRecord? lastHitOnMe;
@@ -92,10 +68,8 @@ public sealed unsafe class DeathTracker : IDisposable
         Plugin.ChatGui.LogMessage += OnLogMessage;
     }
 
-    /// <summary>Tus muertes, la más reciente primero.</summary>
     public List<FightRecord> Deaths { get; } = new();
 
-    /// <summary>Tus asesinatos, el más reciente primero.</summary>
     public List<FightRecord> Kills { get; } = new();
 
     public int KillCount { get; private set; }
@@ -115,7 +89,6 @@ public sealed unsafe class DeathTracker : IDisposable
         receiveHook.Dispose();
     }
 
-    /// <summary>Vacía las listas y pone el marcador a cero.</summary>
     public void Clear()
     {
         Deaths.Clear();
@@ -123,7 +96,6 @@ public sealed unsafe class DeathTracker : IDisposable
         ResetScore();
     }
 
-    /// <summary>Añade una muerte y un asesinato de ejemplo con tus propios datos, para colocar la ventana.</summary>
     public void AddSample()
     {
         var me = Plugin.ObjectTable.LocalPlayer;
@@ -170,7 +142,6 @@ public sealed unsafe class DeathTracker : IDisposable
         InThreeTeam = row?.TerritoryIntendedUse.RowId == ThreeTeamIntendedUse;
         if (InThreeTeam)
         {
-            // El marcador es siempre el de la partida actual, como el del final de partida.
             ResetScore();
             if (config.ClearOnNewMatch)
             {
@@ -188,8 +159,6 @@ public sealed unsafe class DeathTracker : IDisposable
 
         lastDeathOf.Clear();
     }
-
-    // ---------------------------------------------------------------- Muertes (mensajes del juego)
 
     private void OnLogMessage(ILogMessage message)
     {
@@ -246,7 +215,6 @@ public sealed unsafe class DeathTracker : IDisposable
             return;
         }
 
-        // Solo cuentan los jugadores, como en el marcador de la partida.
         if (!v.IsPlayer)
             return;
 
@@ -303,7 +271,6 @@ public sealed unsafe class DeathTracker : IDisposable
         lock (hitLock)
             myLastHitOn.Remove(victim.Key, out mine);
 
-        // Si la baja llegó por un daño que no vemos (daño en el tiempo...), se muestra tu último golpe.
         Add(Kills, mine != null ? mine with { Time = now } : Describe(victim, now));
     }
 
@@ -314,7 +281,6 @@ public sealed unsafe class DeathTracker : IDisposable
         if (party.IsPlayer)
             return false;
 
-        // Mascotas, torretas y demás: el mensaje solo trae su nombre, así que se busca una con ese nombre que sea tuya.
         foreach (var obj in Plugin.ObjectTable)
         {
             if (obj.OwnerId == me.EntityId && obj.Name.TextValue == party.Name)
@@ -324,7 +290,6 @@ public sealed unsafe class DeathTracker : IDisposable
         return false;
     }
 
-    /// <summary>Si quien mata es una mascota o torreta, devuelve a su dueño; si no, a él mismo.</summary>
     private static LogParty ResolveOwner(LogParty party)
     {
         if (party.IsPlayer)
@@ -343,7 +308,6 @@ public sealed unsafe class DeathTracker : IDisposable
         return party;
     }
 
-    /// <summary>Ficha de alguien del que no tenemos ningún golpe: se completa con lo que se vea en pantalla.</summary>
     private static FightRecord Describe(LogParty party, DateTime now)
     {
         var owner = ResolveOwner(party);
@@ -378,7 +342,6 @@ public sealed unsafe class DeathTracker : IDisposable
 
     private static string Key(IPlayerCharacter pc) => Key(pc.Name.TextValue, pc.HomeWorld.RowId);
 
-    /// <summary>Alguien que aparece en un mensaje de derrota.</summary>
     private readonly record struct LogParty(string Name, ushort WorldId, bool IsPlayer)
     {
         public string Key => DeathTracker.Key(Name, IsPlayer ? WorldId : 0u);
@@ -393,8 +356,6 @@ public sealed unsafe class DeathTracker : IDisposable
             return new LogParty(name, entity.HomeWorldId, entity.IsPlayer);
         }
     }
-
-    // ---------------------------------------------------------------- Golpes (efectos de acción)
 
     private void OnReceive(
         uint casterEntityId,
@@ -438,7 +399,6 @@ public sealed unsafe class DeathTracker : IDisposable
             bool crit = false, direct = false;
             foreach (ref readonly var e in effects[i].Effects)
             {
-                // 3 = daño, 4 = daño bloqueado, 5 = daño parado.
                 if (e.Type is not (3 or 4 or 5))
                     continue;
                 uint value = e.Value;
@@ -480,7 +440,6 @@ public sealed unsafe class DeathTracker : IDisposable
         }
     }
 
-    /// <summary>El golpe es tuyo si lo lanzas tú o algo tuyo (mascota, torreta...).</summary>
     private static bool IsMine(uint casterId, uint myId, out string? petName)
     {
         petName = null;
@@ -501,7 +460,6 @@ public sealed unsafe class DeathTracker : IDisposable
         var caster = Plugin.ObjectTable.SearchByEntityId(casterId);
         string? sourceName = null;
 
-        // Mascotas, torretas y demás: se atribuye el golpe a su dueño.
         if (caster is not IPlayerCharacter && caster is { OwnerId: not (0 or 0xE0000000) } owned
             && Plugin.ObjectTable.SearchByEntityId(owned.OwnerId) is IPlayerCharacter owner)
         {

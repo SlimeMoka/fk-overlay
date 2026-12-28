@@ -1,12 +1,13 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.2.2.0</Version>
+    <Version>0.2.2.1</Version>
     <Description>Shows who killed you in three-team battles: name, job, home world, damage and time.</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
+    <PathMap>$(MSBuildProjectDirectory)=/FRSearch</PathMap>
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
 
-  <!-- Icono (se regenera con tools/IconArt). Dalamud lo busca en images/icon.png junto a la DLL. -->
   <ItemGroup>
     <Content Include="Assets\icon.png" Link="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
     <None Remove="Assets\**" />

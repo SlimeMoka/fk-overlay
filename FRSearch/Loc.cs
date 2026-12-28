@@ -1,6 +1,5 @@
 namespace FRSearch;
 
-/// <summary>Textos de la interfaz: español si Dalamud está en español, inglés en otro caso.</summary>
 internal static class Loc
 {
     public static bool Spanish { get; set; } = true;

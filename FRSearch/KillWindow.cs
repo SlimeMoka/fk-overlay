@@ -8,7 +8,6 @@ using Dalamud.Interface.Windowing;
 
 namespace FRSearch;
 
-/// <summary>Ventanita discreta: una línea por muerte (y opcionalmente por asesinato), sin título ni bordes.</summary>
 public sealed class KillWindow : Window
 {
     private const ImGuiWindowFlags BaseFlags =
@@ -42,7 +41,6 @@ public sealed class KillWindow : Window
 
     private DeathTracker Tracker => plugin.Tracker;
 
-    /// <summary>Muestra la ventana unos segundos aunque no estés en una partida.</summary>
     public void Preview() => previewUntil = DateTime.Now.AddSeconds(30);
 
     public override bool DrawConditions() =>

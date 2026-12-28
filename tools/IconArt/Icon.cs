@@ -1,10 +1,5 @@
 namespace IconArt;
 
-/// <summary>
-/// Icono del plugin: busto del lalafell del autor (el mismo que el rey de Moogle
-/// Blackjack) con mirada malvada de reojo y sonrisa de medio lado, sobre un fondo carmesí.
-/// La cabeza se dibuja en las mismas coordenadas que en CardArt/Lalafell.cs.
-/// </summary>
 public static class Icon
 {
     public const int Size = 512;
@@ -19,10 +14,8 @@ public static class Icon
     private const string Sash = "#3d5d9a";
     private const string Iris = "#3d78cf";
 
-    /// <summary>Forma del ojo entornado (izquierdo; el derecho es su reflejo): párpado bajado hacia dentro.</summary>
     private const string EyeShape = "M-38,-196 Q-24,-205 -7,-191 Q-17,-180 -31,-185 Q-38,-189 -38,-196 Z";
 
-    /// <summary>Desplazamiento de las pupilas hacia la derecha del espectador: mira de reojo.</summary>
     private const double Gaze = 3.5;
 
     public static string Build()
@@ -38,13 +31,11 @@ public static class Icon
         s.Group("translate(256,282) scale(1.62) translate(0,222)", () =>
         {
             Bust(s);
-            // Cabeza algo ladeada, como mirando por encima del hombro.
             s.Group("rotate(-7,0,-150)", () => Head(s));
         });
 
         s.Raw("</g>");
 
-        // Marco dorado.
         s.Raw("<rect x=\"7\" y=\"7\" width=\"498\" height=\"498\" rx=\"92\" fill=\"none\" stroke=\"url(#rim)\" stroke-width=\"14\"/>");
         s.Raw("<rect x=\"16\" y=\"16\" width=\"480\" height=\"480\" rx=\"84\" fill=\"none\" stroke=\"#3a0c14\" stroke-width=\"3\" opacity=\"0.8\"/>");
         s.Raw("</svg>");
@@ -67,7 +58,6 @@ public static class Icon
 
     private static void Bust(Svg s)
     {
-        // Hombros y abrigo blanco.
         s.Path("M-46,-154 Q-92,-152 -106,-112 L-116,-30 L116,-30 L106,-112 Q92,-152 46,-154 Z", Coat);
         foreach (var side in new[] { -1, 1 })
         {
@@ -79,24 +69,20 @@ public static class Icon
             });
         }
 
-        // Peto dorado.
         s.Path("M-30,-148 L30,-148 Q37,-118 31,-94 Q0,-86 -31,-94 Q-37,-118 -30,-148 Z", "url(#plate)");
         s.Stroke("M0,-146 L0,-92", "#a88a48", 2.5);
         s.Stroke("M-22,-128 Q0,-120 22,-128", "#a88a48", 2.5);
 
-        // Banda azul en diagonal y bufanda.
         s.Path("M-47,-143 L-36,-151 L62,-92 L55,-80 Z", Sash);
         s.Stroke("M-38,-142 Q8,-120 54,-90", "#a9c0e8", 2);
         s.Path("M18,-152 L44,-152 L48,-30 L22,-30 Z", "#fbf9f3");
         s.Stroke("M28,-80 Q35,-70 42,-80 M35,-90 L35,-54", "#c9b88a", 2.5);
 
-        // Cuello de pelo.
         s.Path(Svg.Fluffy(0, -150, 56, 14, 16, 0.2), "#fdfcf8");
     }
 
     private static void Head(Svg s)
     {
-        // Orejas puntiagudas con pendientes de calabaza.
         foreach (var side in new[] { -1, 1 })
         {
             s.Group($"scale({side},1)", () =>
@@ -111,20 +97,16 @@ public static class Icon
             });
         }
 
-        // Cara.
         s.Ellipse(0, -206, 60, 52, Skin);
 
-        // Sombra "de villano" sobre la frente.
         s.Raw("<rect x=\"-62\" y=\"-260\" width=\"124\" height=\"74\" fill=\"url(#shade)\" clip-path=\"url(#face)\"/>");
 
-        // Mechones laterales.
         s.Path("M-58,-238 Q-68,-198 -56,-172 Q-50,-196 -42,-216 Z", Hair);
         s.Path("M58,-238 Q68,-198 56,-172 Q50,-196 42,-216 Z", Hair);
 
         foreach (var side in new[] { -1, 1 })
             s.Group($"scale({side},1)", () => EvilEye(s, side));
 
-        // Mejillas, nariz y sonrisa de medio lado, con la punta de un colmillo.
         s.Ellipse(-36, -174, 12, 6, "#f48c8c", null, 0, "opacity=\"0.4\"");
         s.Ellipse(36, -174, 12, 6, "#f48c8c", null, 0, "opacity=\"0.4\"");
         s.Circle(0, -181, 1.8, "#c98a72", null);
@@ -133,21 +115,15 @@ public static class Icon
         s.Stroke("M25,-177 L27.5,-179", "#6a2a2e", 2.4);
         s.Stroke("M27,-173 Q29,-171 27,-168", "#c98a72", 1.8);
 
-        // Flequillo en picos.
         s.Path("M-62,-244 L62,-244 L58,-224 Q52,-214 44,-226 Q38,-206 28,-222 Q20,-204 10,-222 Q0,-208 -10,-224 Q-20,-206 -30,-222 Q-40,-208 -46,-226 Q-54,-212 -60,-224 Z", Hair);
         s.Stroke("M-30,-238 Q-24,-226 -24,-218 M10,-238 Q14,-228 12,-220", HairShade, 2.5);
 
-        // Cejas fruncidas en V, por encima del flequillo para que se lean bien.
         foreach (var side in new[] { -1, 1 })
             s.Group($"scale({side},1)", () => s.Stroke("M-45,-211 Q-28,-213 -9,-199", "#7a3418", 6.5));
 
         Hat(s);
     }
 
-    /// <summary>
-    /// Ojo entornado con mirada malvada: párpado caído hacia dentro, pupila pequeña y mirando de reojo.
-    /// Se dibuja en coordenadas del ojo izquierdo; side = -1 en el reflejo, para que los dos miren al mismo lado.
-    /// </summary>
     private static void EvilEye(Svg s, int side)
     {
         var ix = -22 + (side * Gaze);
@@ -158,7 +134,6 @@ public static class Icon
         s.Circle(ix, -189, 3.2, "#0c1424", null);
         s.Circle(ix - 3, -192, 1.8, "#ffffff", null);
         s.Raw("</g>");
-        // Párpado superior grueso.
         s.Stroke("M-40,-195 Q-24,-207 -6,-190", "#3a2622", 5.5);
         s.Stroke("M-40,-195 L-45,-198", "#3a2622", 3.5);
         s.Stroke("M-30,-183 Q-21,-180 -13,-184", "#c98a72", 1.6);
@@ -166,19 +141,16 @@ public static class Icon
 
     private static void Hat(Svg s)
     {
-        // Gorro blanco caído hacia la derecha, terminado en pompón.
         s.Path("M-68,-230 C-76,-284 -38,-320 12,-316 C60,-312 90,-284 92,-244 C93,-222 88,-206 80,-196 C74,-214 66,-226 60,-232 Q0,-246 -68,-230 Z", "#fbf8f1");
         s.Stroke("M-44,-288 Q0,-282 40,-300", "#ddd5c6", 3);
         s.Stroke("M-56,-262 Q10,-250 74,-272", "#ddd5c6", 3);
         s.Stroke("M62,-252 Q76,-236 80,-210", "#ddd5c6", 3);
         s.Path("M-70,-228 Q0,-248 64,-232 L62,-250 Q0,-266 -68,-246 Z", "#f1ebdf");
 
-        // Estrellitas plateadas.
         Star(s, -42, -248, 10);
         Star(s, -20, -240, 6);
         s.Circle(-58, -238, 3.5, "#d8d6e6", "#8c8aa6", 1.5);
 
-        // Pompón.
         s.Path(Svg.Fluffy(80, -188, 20, 20, 13, 0.2), "#fdfcf8");
         s.Ellipse(74, -194, 7, 5, "#ffffff", null);
         s.Stroke("M70,-178 Q80,-172 90,-180", "#ddd5c6", 2.5);

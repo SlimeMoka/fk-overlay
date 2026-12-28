@@ -4,8 +4,6 @@ using IconArt;
 using SkiaSharp;
 using Svg.Skia;
 
-// Uso: dotnet run -- <carpeta de salida>
-// Escribe icon.svg, icon.png (512x512) y preview.png (el icono a varios tamaños).
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
@@ -22,7 +20,6 @@ using (var svg = new SKSvg())
     svg.Save(Path.Combine(outDir, "icon.png"), SKColors.Transparent, SKEncodedImageFormat.Png, 100, 1f, 1f);
 }
 
-// Vista previa: grande y a los tamaños a los que lo muestra Dalamud.
 using (var icon = SKBitmap.Decode(Path.Combine(outDir, "icon.png")))
 using (var sheet = new SKBitmap(512 + 128 + 64 + 40 + 60, 512 + 24))
 using (var canvas = new SKCanvas(sheet))

@@ -2,7 +2,6 @@
 
 namespace IconArt;
 
-/// <summary>Constructor mÃ­nimo de SVG. Todas las cifras salen con cultura invariante (ver Program).</summary>
 public sealed class Svg
 {
     private readonly StringBuilder sb = new();
@@ -27,7 +26,6 @@ public sealed class Svg
     public void Stroke(string d, string color, double sw, string extra = "")
         => Raw($"<path d=\"{d}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"{N(sw)}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" {extra}/>");
 
-    /// <summary>Extremidad redondeada con contorno: dos trazos superpuestos.</summary>
     public void Limb(double x1, double y1, double x2, double y2, double width, string fill, string outline = Line)
     {
         var d = $"M{N(x1)},{N(y1)} L{N(x2)},{N(y2)}";
@@ -52,7 +50,6 @@ public sealed class Svg
     private static string StrokeAttr(string? stroke, double sw)
         => stroke == null ? string.Empty : $" stroke=\"{stroke}\" stroke-width=\"{N(sw)}\"";
 
-    /// <summary>Elipse con borde de pelo esponjoso: una protuberancia por segmento.</summary>
     public static string Fluffy(double cx, double cy, double rx, double ry, int bumps, double bump = 0.12, double phase = 0)
     {
         var sb = new StringBuilder();
@@ -77,7 +74,6 @@ public sealed class Svg
         return sb.Append('Z').ToString();
     }
 
-    /// <summary>Punto a distancia len desde (x,y) en Ã¡ngulo deg medido desde "abajo"; side = -1 refleja.</summary>
     public static (double X, double Y) Polar(double x, double y, double deg, double len, int side = 1)
     {
         var a = deg * Math.PI / 180;
